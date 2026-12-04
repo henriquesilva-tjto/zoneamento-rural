@@ -147,7 +147,7 @@ textarea{width:100%;font:12px monospace;border:1px solid #c9cfc8;border-radius:7
   <div class="card" id="bancoCard">
     <h2>Banco de imóveis da comarca</h2>
     <div id="bancoStatus" class="msg">Conectando ao banco…</div>
-    <div class="row" style="margin-top:8px"><input id="bancoFiltro" placeholder="Filtrar por município, lote, loteamento, matrícula…"><div class="btns" style="margin:0"><button class="sec" id="btnCopyBanco">Copiar para planilha</button></div></div>
+    <div class="row" style="margin-top:8px"><input id="bancoFiltro" placeholder="Filtrar por município, lote, loteamento, matrícula…"><div class="btns" style="margin:0"><button class="sec" id="btnCopyBanco">Copiar linhas para a planilha</button></div></div>
     <div style="overflow:auto;max-height:420px;margin-top:8px"><table id="banco"><thead><tr><th>Cidade</th><th>Logradouro</th><th>Km (ida e volta)</th><th>Fonte</th><th>Registrado</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="hint" style="margin-top:6px">Clique numa linha para abrir o imóvel. O banco guarda só dados do imóvel (lote, loteamento, matrícula, município, coordenadas, desenho, confrontantes e km) e é visível para todos que têm acesso a esta página — <b>não</b> escreva nomes ou CPFs nas observações.</div>
   </div>
@@ -559,9 +559,9 @@ async function salvarBanco(){if(!BDB||!SEL)return;const v=[...$("res").querySele
   else{doc.criado=doc.atualizado;await BDB.collection("imoveis").add(doc);toast("Salvo no banco da comarca")}}
  catch(e){toast(e&&e.code==="quota_exceeded"?"Banco cheio — avise o responsável":e&&e.code==="invalid_argument"?"Sem permissão para gravar no banco":"Não foi possível salvar")}
  btn.disabled=false}
-function tsvBanco(){const H=["Cidade","CEP","Bairro","Logradouro","Km (ida e volta)","Latitude","Longitude","Matrícula","Lote","Loteamento","Gleba","Etapa","Fonte","Confiança","Confrontantes","Observação","Atualizado em"];
+function tsvBanco(semCab){const H=["Cidade","CEP","Bairro","Logradouro","Km (ida e volta)","Latitude","Longitude","Matrícula","Lote","Loteamento","Gleba","Etapa","Fonte","Confiança","Confrontantes","Observação","Atualizado em","ID do registro"];
  const clean=x=>(x==null?"":String(x)).replace(/[\t\n]/g," ");
- return[H.join("\t")].concat(filtroBanco().map(r=>[r.mun,r.cep,r.bairro||"Zona Rural",r.logradouro,r.km,r.lat,r.lon,r.mat,r.lote,r.lotm,r.gleba,r.etapa,r.fonte,r.conf,(r.confrontantes||[]).join("; "),r.obs,(r.atualizado||"").slice(0,10)].map(clean).join("\t"))).join("\n")}
+ return(semCab?[]:[H.join("\t")]).concat(filtroBanco().map(r=>[r.mun,r.cep,r.bairro||"Zona Rural",r.logradouro,r.km,r.lat,r.lon,r.mat,r.lote,r.lotm,r.gleba,r.etapa,r.fonte,r.conf,(r.confrontantes||[]).join("; "),r.obs,(r.atualizado||"").slice(0,10).split("-").reverse().join("/"),r._id].map(clean).join("\t"))).join("\n")}
 
 /* ---------- Eventos ---------- */
 function init(){
@@ -580,7 +580,7 @@ function init(){
  $("btnBuscar").onclick=buscar;
  $("btnLimpar").onclick=()=>{["lote","lotm","gleba","etapa","mat","coord","obs"].forEach(i=>$(i).value="");CERT=null;SEL=null;$("pdfmsg").innerHTML="";$("candCard").hidden=true;$("resBox").hidden=true;$("resEmpty").hidden=false;lyr.clearLayers();$("pdf").value="";showCoordHint()};
  $("btnCopyAll").onclick=()=>copy(textoTudo());$("btnSave").onclick=salvar;$("btnBanco").onclick=salvarBanco;
- $("bancoFiltro").addEventListener("input",()=>renderBanco());$("btnCopyBanco").onclick=()=>copy(tsvBanco());
+ $("bancoFiltro").addEventListener("input",()=>renderBanco());$("btnCopyBanco").onclick=()=>{copy(tsvBanco(true));toast("Linhas copiadas: cole na planilha abaixo da última linha")};
  $("btnCopyHist").onclick=()=>{const h=hist();copy(["Cidade\tCEP\tBairro\tLogradouro\tKm (ida e volta)\tCoordenadas"].concat(h.map(r=>[r.cidade,r.cep,r.bairro,r.log,r.km,r.coord].join("\t"))).join("\n"))};
  $("btnClearHist").onclick=()=>{store("histZR",[]);drawHist()};
  $("btnDbClear").onclick=async()=>{await idbSet("db",[]);await loadDB();toast("Base apagada")};

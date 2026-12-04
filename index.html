@@ -323,10 +323,10 @@ function showCoordHint(){const c=parseCoord($("coord").value),h=$("coordHint");i
 /* ---------- Busca ---------- */
 function score(r,q){let s=0,lm=false,mm=false;const why=[];const n=norm(r.n);
  if(q.uuid&&r.id&&norm(r.id)===q.uuid){s+=100;why.push("código SIGEF")}
- const md=digits(q.mat);if(md){const mats=(r.m||"").split(/[,;\/ e]+/).map(digits).filter(Boolean);const inName=new RegExp("mat[^0-9]{0,12}0*"+md+"(?!\\d)").test(n);if(mats.includes(md)||inName){s+=80;mm=true;why.push("matrícula")}}
+ const md=digits(q.mat);if(md){const mats=(r.m||"").split(/[,;\/ e]+/).map(digits).filter(Boolean);const inName=new RegExp("mat[^0-9]{0,12}0*"+md+"(?!\\d)").test(n);if(mats.includes(md)||inName){const mesmo=!q.mun||!r.mun||r.mun===q.mun;s+=mesmo?80:20;mm=mesmo;why.push(mesmo?"matrícula":"matrícula (outro município)")}}
  if(q.mun&&r.mun){if(r.mun===q.mun){s+=8}else s-=5}
  if(q.lotm&&n.includes(norm(q.lotm).split(" ")[0])){s+=15;why.push("loteamento")}
- for(const L of q.lotes){const d=digits(L);if(d&&new RegExp("(lote?s?|lts?\\.?)[^0-9a-z]{0,6}(n[o°º.]*\\s*)?0*"+d+"(?![0-9])").test(n)){s+=25;why.push("lote "+pad2(L));lm=true;break}}if(q.lotes.length&&!lm&&!mm)s-=10;
+ for(const L of q.lotes){const d=digits(L);if(d&&new RegExp("(lote?n?s?|lts?\\.?)[^0-9a-z]{0,6}(n[o°º.]*)?[^0-9a-z]{0,4}0*"+d+"(?![0-9])").test(n)){s+=25;why.push("lote "+pad2(L));lm=true;break}}if(q.lotes.length&&!lm&&!mm)s-=10;
  if(q.gleba){const gm=n.match(/(?:gl(?:eba|\.|b)?|\bg\.)\s*[^0-9]{0,4}0*(\d{1,2})(?![0-9])/);if(gm){if(gm[1]===digits(q.gleba)){s+=10;why.push("gleba")}else s-=12}}
  if(q.etapa){const em=[...n.matchAll(/0*(\d{1,2})\s*[aoº°ª]?\s*(?:e\s*0*\d{1,2}\s*[aoº°ª]?\s*)?(?:etapa|et\.?\b)/g)].map(x=>x[1]);if(em.length){if(em.includes(digits(q.etapa))||new RegExp("0*"+digits(q.etapa)+"\\s*[aoº°ª]?\\s*e\\s").test(n)){s+=10;why.push("etapa")}else s-=12}}
  return{s,why}}

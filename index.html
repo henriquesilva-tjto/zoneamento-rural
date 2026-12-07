@@ -141,7 +141,7 @@ textarea{width:100%;font:12px monospace;border:1px solid #c9cfc8;border-radius:7
   <div class="card">
     <h2>Mapa</h2>
     <div id="map"></div>
-    <div class="hint" style="margin-top:6px" id="mapHint">Polígono em amarelo = imóvel localizado · ponto azul = origem.</div>
+    <div class="hint" style="margin-top:6px" id="mapHint">Polígono amarelo = imóvel · ponto azul = origem · linha azul = rota por estrada · tracejado laranja = trecho sem estrada.</div>
   </div>
 
   <div class="card" id="bancoCard">
@@ -472,9 +472,19 @@ function logradouro(){const lotes=$("lote").value.split(/\s*(?:e|,|;|\/)\s*/).fi
  if($("etapa").value.trim())p.push(ord($("etapa").value)+" Etapa");
  if($("mat").value.trim())p.push("Matrícula nº "+$("mat").value.trim());return p.join(", ")}
 let KMOVR=null;
-function selecionar(i){SEL=CANDS[i];KMOVR=null;document.querySelectorAll(".cand").forEach(e=>e.classList.toggle("sel",+e.dataset.i===i));render();desenhar()}
-function marcarManual(latlng){SEL={n:"Ponto marcado manualmente no mapa",c:[latlng.lat,latlng.lng],src:"manual",s:0,why:[]};KMOVR=null;render();desenhar()}
-function calc(){const o=origem(),c=SEL.c;const reta=hav(o,c);const f=parseFloat($("fator").value)||1.4;const ida=reta*f;return{o,c,reta,ida,iv:KMOVR!=null?KMOVR:Math.round(ida*2)}}
+const ROTAS={};
+async function calcRota(o,c){const key=o.map(v=>v.toFixed(5)).join()+"|"+c.map(v=>v.toFixed(5)).join();if(key in ROTAS)return ROTAS[key];
+ const url=`https://router.project-osrm.org/route/v1/driving/${o[1].toFixed(6)},${o[0].toFixed(6)};${c[1].toFixed(6)},${c[0].toFixed(6)}?overview=simplified&geometries=geojson`;
+ const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+ try{const r=await fetch(url,{signal:ctl.signal});const j=await r.json();if(j.code!=="Ok"||!j.routes||!j.routes.length)throw new Error(j.code);const rt=j.routes[0],wp=j.waypoints[1];
+  return ROTAS[key]={km:rt.distance/1000,min:rt.duration/60,snap:[wp.location[1],wp.location[0]],gap:hav(c,[wp.location[1],wp.location[0]]),geom:rt.geometry.coordinates.map(p=>[p[1],p[0]])}}
+ catch(e){return ROTAS[key]=null}finally{clearTimeout(t)}}
+let rotaSeq=0;
+async function atualizarRota(){if(!SEL)return;const alvo=SEL;const o=origem();SEL.rota=undefined;SEL.rotaCalc=true;render();const id=++rotaSeq;
+ const r=await calcRota(o,alvo.c);if(id!==rotaSeq||SEL!==alvo)return;alvo.rotaCalc=false;alvo.rota=r;render();desenhar()}
+function selecionar(i){SEL=CANDS[i];KMOVR=null;document.querySelectorAll(".cand").forEach(e=>e.classList.toggle("sel",+e.dataset.i===i));render();desenhar();atualizarRota()}
+function marcarManual(latlng){SEL={n:"Ponto marcado manualmente no mapa",c:[latlng.lat,latlng.lng],src:"manual",s:0,why:[]};KMOVR=null;render();desenhar();atualizarRota()}
+function calc(){const o=origem(),c=SEL.c;const reta=hav(o,c);const f=parseFloat($("fator").value)||1.4;const R=SEL.rota;const ida=R?R.km:reta*f;return{o,c,reta,ida,R,iv:KMOVR!=null?KMOVR:Math.round(ida*2)}}
 function render(){if(!SEL)return;$("resEmpty").hidden=true;$("resBox").hidden=false;
  let mun=$("mun").value;if(SEL.mun&&SEL.mun!==mun)mun=SEL.mun;const M=MUN.find(m=>m.n===mun)||MUN[0];
  const k=calc();const coord=`${k.c[0].toFixed(5)}, ${k.c[1].toFixed(5)}`;
@@ -482,10 +492,10 @@ function render(){if(!SEL)return;$("resEmpty").hidden=true;$("resBox").hidden=fa
  $("res").innerHTML=rows.map(([a,b],i)=>`<div class="k">${a}</div><div class="v" ${i===4?'id="kmCell"':""}>${esc(b)}</div><div class="c">${i===4?'<button class="lnk" id="kmEdit">editar</button>':""}<button class="lnk" data-c="${esc(b)}">copiar</button></div>`).join("");
  $("res").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
  $("kmEdit").onclick=()=>{const cell=$("kmCell");cell.innerHTML=`<input id="kmIn" type="number" value="${k.iv}" style="width:110px"> km <button class="lnk" id="kmOk">ok</button>`;$("kmOk").onclick=()=>{const v=parseFloat($("kmIn").value);if(isFinite(v))KMOVR=Math.round(v);render()}};
- $("lnkRoute").href=`https://www.google.com/maps/dir/?api=1&origin=${k.o[0]},${k.o[1]}&destination=${k.c[0]},${k.c[1]}&travelmode=driving`;
+ {const d=k.R?k.R.snap:k.c;$("lnkRoute").href=`https://www.google.com/maps/dir/?api=1&origin=${k.o[0]},${k.o[1]}&destination=${d[0].toFixed(6)},${d[1].toFixed(6)}&travelmode=driving`}
  $("lnkPoint").href=`https://www.google.com/maps/search/?api=1&query=${k.c[0]},${k.c[1]}`;
  const dentro=SEL.g?"":"";
- $("resNote").innerHTML=`Fonte: <b>${esc(SEL.src||"")}</b>${SEL.n?" — "+esc(SEL.n):""}${SEL.st?" ("+esc(SEL.st)+")":""}.<br>Linha reta da origem: ${k.reta.toFixed(1)} km · estimativa por estrada (×${$("fator").value}): ${k.ida.toFixed(0)} km só de ida.${KMOVR!=null?" <b>Valor final corrigido manualmente.</b>":""}${SEL.src==="SNCI"?"<br>⚠ Polígono do SNCI (certificação antiga): confira a posição.":""}${SEL.enc?`<br><b>Desenho pela certidão — confiança ${SEL.enc.conf}.</b> Rotação aplicada: ${SEL.enc.rot.toFixed(0)}°; sobreposição com imóveis certificados: ${(SEL.enc.ov*100).toFixed(0)}%.<br>${SEL.enc.resumo.map(esc).join("<br>")}<br>Posição <b>estimada</b>: confira no mapa antes de usar.`:""}`}
+ $("resNote").innerHTML=`Fonte: <b>${esc(SEL.src||"")}</b>${SEL.n?" — "+esc(SEL.n):""}${SEL.st?" ("+esc(SEL.st)+")":""}.<br>${k.R?`<b>Rota por estrada (OpenStreetMap): ${k.R.km.toFixed(1).replace(".",",")} km só de ida</b> (≈ ${Math.round(k.R.min)} min)`+(k.R.gap>0.3?`, até o ponto de estrada mais próximo do imóvel; dali faltam ${k.R.gap.toFixed(1).replace(".",",")} km em linha reta até o imóvel (não somados).`:", até o imóvel.")+` Linha reta: ${k.reta.toFixed(1).replace(".",",")} km.`:SEL.rotaCalc?`Calculando rota por estrada… (por enquanto: linha reta ${k.reta.toFixed(1).replace(".",",")} km × ${$("fator").value})`:`Rota automática indisponível aqui — estimativa: linha reta ${k.reta.toFixed(1).replace(".",",")} km × ${$("fator").value} = ${k.ida.toFixed(0)} km só de ida. Confira em “Rota no Google Maps”.`}${KMOVR!=null?" <b>Valor final corrigido manualmente.</b>":""}${SEL.src==="SNCI"?"<br>⚠ Polígono do SNCI (certificação antiga): confira a posição.":""}${SEL.enc?`<br><b>Desenho pela certidão — confiança ${SEL.enc.conf}.</b> Rotação aplicada: ${SEL.enc.rot.toFixed(0)}°; sobreposição com imóveis certificados: ${(SEL.enc.ov*100).toFixed(0)}%.<br>${SEL.enc.resumo.map(esc).join("<br>")}<br>Posição <b>estimada</b>: confira no mapa antes de usar.`:""}`}
 function textoTudo(){const vals=[...$("res").querySelectorAll(".k")].map((k,i)=>k.textContent+": "+$("res").querySelectorAll(".v")[i].textContent.trim());return vals.join("\n")}
 
 /* ---------- Mapa ---------- */
@@ -504,8 +514,10 @@ function desenhar(){lyr.clearLayers();if(!SEL)return;const o=calc().o;oMk=L.circ
  if(SEL.enc)for(const r of SEL.enc.usados)L.polygon(r.g.map(x=>[x[1],x[0]]),{color:"#ff8c00",weight:2,fillOpacity:.15}).bindTooltip(r.n,{sticky:true}).addTo(lyr);
  let b;if(SEL.g){const p=L.polygon(SEL.g.map(x=>[x[1],x[0]]),{color:"#ffd400",weight:3,fillOpacity:.25}).addTo(lyr);b=p.getBounds()}
  const mk=L.circleMarker(SEL.c,{radius:6,color:"#000",weight:1,fillColor:"#ffd400",fillOpacity:1}).bindTooltip(logradouro()||"Imóvel",{permanent:true,direction:"top"}).addTo(lyr);
- L.polyline([o,SEL.c],{color:"#1f6fd1",weight:2,dashArray:"6 6"}).addTo(lyr);
- b=(b||L.latLngBounds([SEL.c,SEL.c])).extend(o);map.fitBounds(b.pad(.15))}
+ if(SEL.rota){L.polyline(SEL.rota.geom,{color:"#1f6fd1",weight:4,opacity:.85}).bindTooltip("Rota por estrada").addTo(lyr);
+  if(SEL.rota.gap>0.05){L.polyline([SEL.rota.snap,SEL.c],{color:"#d9480f",weight:2,dashArray:"6 6"}).bindTooltip("Sem estrada (linha reta)").addTo(lyr);L.circleMarker(SEL.rota.snap,{radius:5,color:"#fff",weight:1,fillColor:"#d9480f",fillOpacity:1}).bindTooltip("Ponto de estrada mais próximo").addTo(lyr)}}
+ else L.polyline([o,SEL.c],{color:"#1f6fd1",weight:2,dashArray:"6 6"}).addTo(lyr);
+ b=(b||L.latLngBounds([SEL.c,SEL.c])).extend(o);if(SEL.rota)SEL.rota.geom.forEach(p=>b.extend(p));map.fitBounds(b.pad(.15))}
 
 /* ---------- Histórico ---------- */
 function hist(){return store("histZR")||[]}
@@ -545,7 +557,7 @@ async function renderBanco(){const tb=$("banco").querySelector("tbody");const L=
 function abrirBanco(r){$("mun").value=r.mun||$("mun").value;$("lote").value=r.lote||"";$("lotm").value=r.lotm||"";$("gleba").value=r.gleba||"";$("etapa").value=r.etapa||"";$("mat").value=r.mat||"";$("obs").value=r.obs||"";
  const rec=bancoRec(r);CANDS=[Object.assign({},rec,{s:100,why:["banco da comarca"]})];SEL=CANDS[0];KMOVR=r.km!=null?r.km:null;
  $("candCard").hidden=false;$("cands").innerHTML="";const d=document.createElement("div");d.className="cand sel";d.textContent="Aberto do banco da comarca: "+(r.logradouro||"");$("cands").appendChild(d);
- render();desenhar();window.scrollTo({top:0,behavior:"smooth"})}
+ render();desenhar();atualizarRota();window.scrollTo({top:0,behavior:"smooth"})}
 async function salvarBanco(){if(!BDB||!SEL)return;const v=[...$("res").querySelectorAll(".v")].map(x=>x.textContent.trim());
  const g=SEL.g?simplify(SEL.g.slice(),0.00005).slice(0,600):null;
  const doc={mun:v[0],cep:v[1],bairro:v[2],logradouro:v[3],km:parseInt(v[4].replace(/\D/g,""))||null,lat:+SEL.c[0].toFixed(6),lon:+SEL.c[1].toFixed(6),
@@ -570,7 +582,7 @@ function init(){
  $("orig").innerHTML=ORIGENS.map((o,i)=>`<option value="${i}">${o.n}</option>`).join("")+'<option value="custom">Outra (informar coordenadas)</option>';
  const cfg=store("cfgZR")||{};if(cfg.orig)$("orig").value=cfg.orig;if(cfg.fator)$("fator").value=cfg.fator;if(cfg.oLat){$("oLat").value=cfg.oLat;$("oLng").value=cfg.oLng}
  $("origCustom").hidden=$("orig").value!=="custom";
- const saveCfg=()=>{store("cfgZR",{orig:$("orig").value,fator:$("fator").value,oLat:$("oLat").value,oLng:$("oLng").value});$("origCustom").hidden=$("orig").value!=="custom";if(SEL){KMOVR=null;render();desenhar()}};
+ const saveCfg=()=>{store("cfgZR",{orig:$("orig").value,fator:$("fator").value,oLat:$("oLat").value,oLng:$("oLng").value});$("origCustom").hidden=$("orig").value!=="custom";if(SEL){KMOVR=null;render();desenhar();atualizarRota()}};
  ["orig","fator","oLat","oLng"].forEach(id=>$(id).addEventListener("change",saveCfg));
  $("coord").addEventListener("input",showCoordHint);$("coord").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
  ["lote","lotm","gleba","etapa","mat","mun"].forEach(id=>$(id).addEventListener("input",()=>{if(SEL)render()}));

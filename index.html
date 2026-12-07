@@ -77,6 +77,10 @@ textarea{width:100%;font:12px monospace;border:1px solid #c9cfc8;border-radius:7
       <div><label>Etapa</label><input id="etapa" placeholder="ex.: 4"></div>
       <div><label>Matrícula</label><input id="mat" placeholder="ex.: 972"></div>
     </div>
+    <div class="row">
+      <div><label>Área (ha) — da matrícula</label><input id="area" placeholder="ex.: 500"></div>
+      <div><label>Cartório (CNS) — opcional</label><input id="cns" placeholder="automático pelo município"></div>
+    </div>
     <label>Coordenadas (latitude e longitude) — opcional</label>
     <input id="coord" placeholder="ex.: Longitude: -47°26'49.725&quot;, Latitude: -09°28'46.643&quot;  ou  -9.4796, -47.4471">
     <div class="hint" id="coordHint">Aceita graus/minutos/segundos, graus decimais ou UTM (E e N, fuso 23). Com coordenadas, o imóvel é localizado pelo ponto.</div>
@@ -138,10 +142,15 @@ textarea{width:100%;font:12px monospace;border:1px solid #c9cfc8;border-radius:7
     </div>
   </div>
 
+  <div class="card" id="confCard" hidden>
+    <h2>4 · Conferência: pedido x encontrado</h2>
+    <div id="conf"></div>
+  </div>
+
   <div class="card">
     <h2>Mapa</h2>
     <div id="map"></div>
-    <div class="hint" style="margin-top:6px" id="mapHint">Polígono amarelo = imóvel · ponto azul = origem · linha azul = rota por estrada · tracejado laranja = trecho sem estrada.</div>
+    <div class="hint" style="margin-top:6px" id="mapHint">Amarelo = imóvel encontrado · vermelho = imóvel pedido (certidão) · ponto azul = origem · linha azul = rota por estrada · tracejado laranja = trecho sem estrada.</div>
   </div>
 
   <div class="card" id="bancoCard">
@@ -170,13 +179,13 @@ textarea{width:100%;font:12px monospace;border:1px solid #c9cfc8;border-radius:7
 "use strict";
 /* ---------- Dados fixos ---------- */
 const MUN=[
- {n:"Novo Acordo",cep:"77610-000",ibge:"1715101",s:[-9.9615,-47.6773]},
- {n:"Lizarda",cep:"77630-000",ibge:"1712405",s:[-9.5906,-46.6744]},
- {n:"São Félix do Tocantins",cep:"77605-000",ibge:"1720150",s:[-10.1614,-46.6622]},
- {n:"Santa Tereza do Tocantins",cep:"77615-000",ibge:"1719004",s:[-10.2744,-47.8036]},
- {n:"Aparecida do Rio Negro",cep:"77620-000",ibge:"1701101",s:[-9.9519,-47.9706]},
- {n:"Rio Sono",cep:"77635-000",ibge:"1718758",s:[-9.35,-47.8986]},
- {n:"Lagoa do Tocantins",cep:"77613-000",ibge:"1711951",s:[-10.3681,-47.5386]}];
+ {n:"Novo Acordo",cep:"77610-000",ibge:"1715101",s:[-9.9615,-47.6773],cns:["127654"]},
+ {n:"Lizarda",cep:"77630-000",ibge:"1712405",s:[-9.5906,-46.6744],cns:["128298"]},
+ {n:"São Félix do Tocantins",cep:"77605-000",ibge:"1720150",s:[-10.1614,-46.6622],cns:["127415","127654"]},
+ {n:"Santa Tereza do Tocantins",cep:"77615-000",ibge:"1719004",s:[-10.2744,-47.8036],cns:["127910","127654"]},
+ {n:"Aparecida do Rio Negro",cep:"77620-000",ibge:"1701101",s:[-9.9519,-47.9706],cns:["128009"]},
+ {n:"Rio Sono",cep:"77635-000",ibge:"1718758",s:[-9.35,-47.8986],cns:["128165","128298"]},
+ {n:"Lagoa do Tocantins",cep:"77613-000",ibge:"1711951",s:[-10.3681,-47.5386],cns:["127886","127654"]}];
 const ORIGENS=[{n:"Fórum da Comarca de Novo Acordo",c:[-9.9615,-47.6773]}].concat(MUN.map(m=>({n:"Sede de "+m.n+" (aprox.)",c:m.s})));
 const REGION=[-48.6,-11.0,-45.9,-8.6]; // lon/lat bbox da região
 const SEED=[{"n":"Fazenda Bom Jardim - Parte 1","m":"972","mun":"Lizarda","cns":"128298","id":"7586617a-306f-4992-be47-d39b76767beb","st":"CERTIFICADA","src":"SIGEF (Mapa ONR)","nota":"Lote 08, Lot. Piabanha, Gleba 1, 4ª Etapa (conforme matrícula)","g":[[-47.24089,-9.27847],[-47.2411,-9.2804],[-47.24019,-9.28312],[-47.24104,-9.28514],[-47.24089,-9.28626],[-47.24173,-9.28874],[-47.24149,-9.29011],[-47.24237,-9.29059],[-47.24226,-9.29261],[-47.24175,-9.29389],[-47.24113,-9.29461],[-47.23995,-9.29774],[-47.23844,-9.29949],[-47.23831,-9.30061],[-47.23886,-9.30303],[-47.23851,-9.30564],[-47.23973,-9.30687],[-47.24005,-9.30817],[-47.25426,-9.30734],[-47.24915,-9.31402],[-47.24838,-9.3147],[-47.24685,-9.31504],[-47.24457,-9.31632],[-47.24253,-9.31658],[-47.23897,-9.32177],[-47.23854,-9.32304],[-47.23806,-9.32326],[-47.23691,-9.32558],[-47.2366,-9.32491],[-47.23499,-9.32482],[-47.23269,-9.32318],[-47.2321,-9.32183],[-47.23063,-9.32082],[-47.22753,-9.3214],[-47.22466,-9.32098],[-47.22114,-9.32247],[-47.21756,-9.32294],[-47.21413,-9.32398],[-47.21373,-9.32455],[-47.21105,-9.32571],[-47.20339,-9.32063],[-47.24089,-9.27847]]},{"n":"Fazenda Mutum - Parte 1","m":"2.284","mun":"Lizarda","cns":"128298","id":"db5f56b7-94b0-4e02-a3fd-452c6e5814df","st":"REGISTRADA","src":"Certidão de inteiro teor","nota":"Lotes 10 e 11, Lot. Piabanha, Gleba 1, 4ª Etapa","g":[[-47.202369,-9.220173],[-47.201445,-9.220475],[-47.200529,-9.220823],[-47.199964,-9.221264],[-47.199561,-9.221667],[-47.198976,-9.222162],[-47.197526,-9.223126],[-47.196933,-9.223323],[-47.196012,-9.223362],[-47.194853,-9.223106],[-47.193459,-9.222327],[-47.193084,-9.222919],[-47.192688,-9.223322],[-47.191695,-9.223478],[-47.191561,-9.223943],[-47.191657,-9.224939],[-47.190942,-9.225396],[-47.190296,-9.225409],[-47.189968,-9.226409],[-47.189792,-9.227448],[-47.189364,-9.228647],[-47.188929,-9.228654],[-47.18894,-9.228949],[-47.188788,-9.229717],[-47.188229,-9.230361],[-47.187939,-9.230926],[-47.187682,-9.231584],[-47.187253,-9.232913],[-47.187132,-9.233233],[-47.186898,-9.233386],[-47.186484,-9.233864],[-47.186068,-9.234347],[-47.186209,-9.234545],[-47.186796,-9.23463],[-47.186662,-9.235463],[-47.187064,-9.236357],[-47.186937,-9.237071],[-47.186471,-9.237074],[-47.186781,-9.237217],[-47.186707,-9.237752],[-47.186497,-9.237861],[-47.186731,-9.238313],[-47.186644,-9.238592],[-47.186146,-9.238719],[-47.186303,-9.239211],[-47.186322,-9.239677],[-47.185931,-9.239655],[-47.186094,-9.240178],[-47.185826,-9.240719],[-47.185213,-9.241718],[-47.184602,-9.243403],[-47.184597,-9.243871],[-47.184546,-9.244402],[-47.184376,-9.245614],[-47.184559,-9.246071],[-47.184562,-9.246543],[-47.184736,-9.247066],[-47.1849,-9.247716],[-47.185079,-9.248531],[-47.185224,-9.249196],[-47.185308,-9.249884],[-47.18536,-9.250291],[-47.185617,-9.250929],[-47.185686,-9.251469],[-47.185841,-9.25217],[-47.186112,-9.252873],[-47.186374,-9.253636],[-47.186441,-9.254433],[-47.185948,-9.254793],[-47.18548,-9.261837],[-47.184886,-9.261799],[-47.184214,-9.261738],[-47.183478,-9.261994],[-47.18276,-9.262098],[-47.181866,-9.262063],[-47.181293,-9.262034],[-47.180852,-9.261976],[-47.180408,-9.262252],[-47.180293,-9.26263],[-47.179534,-9.263364],[-47.179172,-9.263569],[-47.178819,-9.263949],[-47.178593,-9.264072],[-47.178754,-9.264485],[-47.179071,-9.264954],[-47.179376,-9.265537],[-47.179525,-9.265944],[-47.179763,-9.266372],[-47.179909,-9.26696],[-47.180058,-9.267392],[-47.179953,-9.267977],[-47.179834,-9.268295],[-47.179858,-9.269374],[-47.180098,-9.269477],[-47.180431,-9.269965],[-47.181103,-9.270416],[-47.181242,-9.270865],[-47.180841,-9.271157],[-47.180492,-9.271956],[-47.180488,-9.272375],[-47.180606,-9.272717],[-47.180683,-9.273391],[-47.180476,-9.273744],[-47.18065,-9.274102],[-47.180906,-9.273983],[-47.181056,-9.274652],[-47.180781,-9.275099],[-47.1809,-9.27564],[-47.180844,-9.276063],[-47.18088,-9.276507],[-47.181097,-9.276522],[-47.181116,-9.276833],[-47.181205,-9.277161],[-47.181181,-9.277429],[-47.18158,-9.277749],[-47.18157,-9.278095],[-47.182018,-9.278028],[-47.182344,-9.278465],[-47.182427,-9.278732],[-47.182643,-9.278735],[-47.182734,-9.279033],[-47.182827,-9.279464],[-47.18286,-9.279833],[-47.183156,-9.280226],[-47.182854,-9.280587],[-47.182984,-9.281198],[-47.183154,-9.281694],[-47.182902,-9.282026],[-47.183224,-9.282104],[-47.183462,-9.28272],[-47.183919,-9.282976],[-47.184257,-9.282906],[-47.184499,-9.283391],[-47.18441,-9.284004],[-47.184744,-9.284242],[-47.185022,-9.284044],[-47.185677,-9.284096],[-47.186146,-9.284592],[-47.186491,-9.285027],[-47.186618,-9.28565],[-47.186083,-9.285837],[-47.187226,-9.285969],[-47.187772,-9.286111],[-47.188489,-9.286294],[-47.188984,-9.286675],[-47.189348,-9.287077],[-47.189795,-9.287597],[-47.190126,-9.287536],[-47.19054,-9.287089],[-47.191074,-9.286465],[-47.191467,-9.285941],[-47.191684,-9.285267],[-47.191825,-9.284823],[-47.192065,-9.284163],[-47.192503,-9.283653],[-47.192951,-9.283554],[-47.193388,-9.283951],[-47.193988,-9.284334],[-47.19451,-9.283794],[-47.195033,-9.284273],[-47.195262,-9.284724],[-47.195719,-9.285051],[-47.196001,-9.284623],[-47.196313,-9.284409],[-47.196955,-9.283581],[-47.197362,-9.283169],[-47.198107,-9.283837],[-47.198905,-9.283647],[-47.199068,-9.284134],[-47.199605,-9.285294],[-47.200682,-9.28576],[-47.201554,-9.285598],[-47.202584,-9.285219],[-47.203499,-9.285375],[-47.204477,-9.285578],[-47.20483,-9.286074],[-47.205244,-9.286577],[-47.205811,-9.287339],[-47.206257,-9.287372],[-47.206978,-9.286905],[-47.206801,-9.285986],[-47.207329,-9.284966],[-47.207489,-9.284209],[-47.208218,-9.283936],[-47.208893,-9.283895],[-47.209633,-9.283576],[-47.210578,-9.284045],[-47.211443,-9.283703],[-47.212158,-9.28332],[-47.212433,-9.282601],[-47.212367,-9.281363],[-47.212648,-9.280194],[-47.212889,-9.278894],[-47.213092,-9.27828],[-47.2135,-9.277528],[-47.214152,-9.276763],[-47.215239,-9.275993],[-47.216501,-9.276221],[-47.21764,-9.276674],[-47.218391,-9.276866],[-47.218757,-9.276273],[-47.218674,-9.274914],[-47.218888,-9.274091],[-47.220002,-9.273511],[-47.220773,-9.273776],[-47.222335,-9.272713],[-47.223181,-9.272077],[-47.224438,-9.272054],[-47.225625,-9.272244],[-47.226427,-9.272308],[-47.227013,-9.272706],[-47.227759,-9.272887],[-47.228688,-9.272659],[-47.229901,-9.272169],[-47.230745,-9.271552],[-47.230716,-9.271019],[-47.230272,-9.269917],[-47.230008,-9.268488],[-47.229433,-9.267995],[-47.228743,-9.267203],[-47.228073,-9.266542],[-47.22736,-9.265749],[-47.227166,-9.264865],[-47.227155,-9.264194],[-47.227272,-9.263301],[-47.227425,-9.262205],[-47.227445,-9.261562],[-47.227288,-9.260998],[-47.227003,-9.260159],[-47.226514,-9.25922],[-47.226123,-9.25821],[-47.225989,-9.257411],[-47.225941,-9.256931],[-47.225794,-9.256205],[-47.225655,-9.255585],[-47.225437,-9.254916],[-47.224376,-9.253436],[-47.223707,-9.252702],[-47.223167,-9.252061],[-47.222387,-9.251684],[-47.221519,-9.251579],[-47.220998,-9.251582],[-47.220333,-9.251389],[-47.219825,-9.251162],[-47.219298,-9.250656],[-47.219075,-9.249825],[-47.219164,-9.249205],[-47.219341,-9.24839],[-47.219727,-9.24762],[-47.220599,-9.247158],[-47.221886,-9.247001],[-47.22282,-9.246668],[-47.223447,-9.24625],[-47.224123,-9.245644],[-47.224631,-9.244759],[-47.225128,-9.243743],[-47.225408,-9.243177],[-47.225199,-9.242581],[-47.224477,-9.242007],[-47.223688,-9.241393],[-47.22285,-9.241102],[-47.222063,-9.241057],[-47.221024,-9.240624],[-47.219946,-9.24021],[-47.218984,-9.239533],[-47.218309,-9.238701],[-47.217469,-9.238068],[-47.216596,-9.237062],[-47.215764,-9.236421],[-47.215185,-9.235978],[-47.214237,-9.235387],[-47.213061,-9.235227],[-47.212538,-9.23515],[-47.211649,-9.235226],[-47.211005,-9.235252],[-47.210401,-9.235259],[-47.209856,-9.235371],[-47.208822,-9.235368],[-47.207804,-9.235011],[-47.206453,-9.234218],[-47.205648,-9.23377],[-47.204969,-9.233472],[-47.204234,-9.233156],[-47.203683,-9.232821],[-47.203146,-9.232492],[-47.202934,-9.23212],[-47.203286,-9.231569],[-47.203734,-9.231105],[-47.204364,-9.230926],[-47.205137,-9.230782],[-47.206031,-9.230467],[-47.206588,-9.230147],[-47.206931,-9.229606],[-47.207136,-9.228558],[-47.206864,-9.227182],[-47.206929,-9.226417],[-47.207264,-9.225679],[-47.207729,-9.224701],[-47.208207,-9.223689],[-47.208611,-9.222936],[-47.208922,-9.222088],[-47.208783,-9.220972],[-47.208452,-9.220451],[-47.207639,-9.220271],[-47.206497,-9.220472],[-47.205074,-9.220736],[-47.203907,-9.220489],[-47.203079,-9.220382],[-47.202369,-9.220173]]}];
@@ -268,7 +277,7 @@ async function readPdf(file){const box=$("pdfmsg");box.innerHTML='<div class="ms
  }catch(e){box.innerHTML=`<div class="msg warn">Não consegui ler o PDF: ${e.message}</div>`}}
 function parseCert(t){const r={};const flat=t.replace(/\s+/g," ");
  const head=flat.slice(0,6000);
- let m=head.match(/\d{6}\.2\.0*(\d{1,7})-\d{2}/);if(m)r.mat=Number(m[1]).toLocaleString("pt-BR");else{m=head.match(/matr[íi]cula[^0-9]{0,45}?(\d{1,3}(?:\.\d{3})+|\d{1,6})/i);if(m)r.mat=m[1]}
+ let m=head.match(/(\d{6})\.2\.0*(\d{1,7})-\d{2}/);if(m){r.mat=Number(m[2]).toLocaleString("pt-BR");r.cns=m[1]}else{m=head.match(/matr[íi]cula[^0-9]{0,45}?(\d{1,3}(?:\.\d{3})+|\d{1,6})/i);if(m)r.mat=m[1]}
  const iim=head.search(/IM[ÓO]VE(L|IS)\s*:/i);const desc=iim>=0?head.slice(iim,iim+900):head.slice(0,2500);
  const cut=desc.search(/(com\s+[áa]rea|situad|dentro\s+dos|limites|confront|sendo\s+est|parte\s+desmembrada)/i);const dHead=cut>0?desc.slice(0,cut):desc.slice(0,300);
  const lotes=[...dHead.matchAll(/Lotes?\s*(?:n[º°o.]*\s*)?\.?\s*(\d{1,3}(?:\s*-\s*[A-Z](?![a-z]))?)(?![\d])/gi)].map(x=>x[1].replace(/\s+/g,""));
@@ -395,6 +404,8 @@ function applyCert(c){const box=$("pdfmsg");const out=[];
  if(c.gleba){$("gleba").value=c.gleba;out.push("gleba")}
  if(c.etapa){$("etapa").value=c.etapa;out.push("etapa")}
  if(c.mat){$("mat").value=c.mat;out.push("matrícula")}
+ if(c.area){$("area").value=String(c.area).replace(".",",");out.push("área")}
+ if(c.cns){$("cns").value=c.cns.slice(0,2)+"."+c.cns.slice(2,5)+"-"+c.cns.slice(5);out.push("cartório")}
  let h=`<div class="msg ok">Certidão lida. Preenchido: ${out.join(", ")||"nada"}. Confira os campos.`;
  if(c.coords)h+=`<br>✔ ${c.coords.length-1} vértices de coordenadas encontrados (área calculada ≈ ${areaHa(c.coords).toLocaleString("pt-BR",{maximumFractionDigits:1})} ha${c.area?`; na certidão: ${c.area.toLocaleString("pt-BR")} ha`:""}).`;
  else if(c.legs)h+=`<br>✔ ${c.legs.legs.length} lados por rumo/azimute e distância (fechamento: ${c.legs.err.toFixed(1)} m; área desenhada ≈ ${c.legs.areaHa.toLocaleString("pt-BR",{maximumFractionDigits:2})} ha${c.area?`; na certidão: ${c.area.toLocaleString("pt-BR")} ha`:""}).<br>Confrontantes: ${[...new Set(c.legs.legs.map(l=>l.conf).filter(Boolean))].join("; ")||"não identificados"}.`;
@@ -428,6 +439,67 @@ function showCoordHint(){const c=parseCoord($("coord").value),h=$("coordHint");i
  const fora=c.lon<REGION[0]||c.lon>REGION[2]||c.lat<REGION[1]||c.lat>REGION[3];const mu=munPonto(c.lat,c.lon);
  h.style.color=fora?"var(--warn)":"var(--ok)";h.textContent=`Lido: latitude ${c.lat.toFixed(6)}, longitude ${c.lon.toFixed(6)} (${c.tipo})`+(mu?` — município: ${mu}`:fora?" — ⚠ fora da região da comarca":" — fora dos 7 municípios da comarca")}
 
+/* ---------- Conferência: pedido x encontrado ---------- */
+const cnsSet=s=>new Set(String(s||"").split(/[,;]/).map(x=>x.replace(/\D/g,"")).filter(x=>x.length>=6).map(x=>x.slice(0,6)));
+function pedido(){const lotes=$("lote").value.split(/\s*(?:e|,|;|\/)\s*/).filter(Boolean);const mun=$("mun").value;const M=MUN.find(m=>m.n===mun);
+ const cnsIn=$("cns").value.replace(/\D/g,"");const area=parseFloat($("area").value.replace(/\./g,"").replace(",","."));
+ return{mun,lotes,lotm:$("lotm").value.trim(),gleba:$("gleba").value.trim(),etapa:$("etapa").value.trim(),mat:$("mat").value.trim(),
+  cns:cnsIn.length>=6?[cnsIn.slice(0,6)]:(M&&M.cns)||[],cnsInformado:cnsIn.length>=6,area:isFinite(area)&&area>0?area:null}}
+function gridIoU(A,B,rot){ // A,B rings [lng,lat]; rot (graus) aplicado a B em torno do próprio centróide, B transladado ao centróide de A
+ const toXY=g=>g.map(p=>[p[0]*KX,p[1]*KY]);let a=toXY(A),b=toXY(B);
+ if(rot!=null){const ca=centroid(A),cb=centroid(B);const ax=ca[1]*KX,ay=ca[0]*KY,bx=cb[1]*KX,by=cb[0]*KY;const th=rot*Math.PI/180,c=Math.cos(th),s=Math.sin(th);
+  b=b.map(([x,y])=>{const dx=x-bx,dy=y-by;return[ax+dx*c-dy*s,ay+dx*s+dy*c]})}
+ const ba=bboxM(a),bb=bboxM(b);const x0=Math.min(ba[0],bb[0]),y0=Math.min(ba[1],bb[1]),x1=Math.max(ba[2],bb[2]),y1=Math.max(ba[3],bb[3]);
+ let i=0,u=0;const N=70;for(let ix=0;ix<N;ix++)for(let iy=0;iy<N;iy++){const x=x0+(x1-x0)*(ix+.5)/N,y=y0+(y1-y0)*(iy+.5)/N;const pa=pipM(x,y,a),pb=pipM(x,y,b);if(pa&&pb)i++;if(pa||pb)u++}
+ return u?i/u:0}
+function formaIgual(A,B){let best=0;for(let r=-30;r<=30;r+=3)best=Math.max(best,gridIoU(A,B,r));return best}
+function conferir(c){const q=pedido();const ck=[];const add=(item,ped,enc,st,obs)=>ck.push({item,ped,enc,st,obs});const n=norm(c.n||"");
+ const proprio=["Certidão","Desenho pela certidão","Coordenadas informadas","manual"].includes(c.src);
+ if(proprio){add("Origem","—",c.src,"info",c.src==="Desenho pela certidão"?"Polígono desenhado a partir da própria certidão; a posição é estimada (confiança "+(c.enc?c.enc.conf:"?")+").":"Localização tirada da própria certidão/coordenadas informadas.");
+  return{ck,ver:c.src==="Desenho pela certidão"?(c.enc&&c.enc.conf==="boa"?"provavel":"estimado"):"confirmado"}}
+ // matrícula + cartório
+ const md=digits(q.mat);const cm=(c.m||"").split(/[,;\/ e]+/).map(digits).filter(Boolean);const cc=cnsSet(c.cns);const okC=!cc.size||q.cns.some(x=>cc.has(x));
+ if(md){if(cm.includes(md))add("Matrícula",q.mat,c.m,okC?"ok":"falha",okC?"":"Mesmo número, mas de outro cartório (CNS "+[...cc].join(", ")+").");
+  else if(cm.length)add("Matrícula",q.mat,c.m,"falha","Número diferente. Pode ser matrícula nova aberta depois (georreferenciamento, desmembramento): confira a matrícula de origem.");
+  else add("Matrícula",q.mat,"não informada na base","sem")}
+ if(cc.size)add("Cartório (CNS)",q.cns.join(" / ")||"—",[...cc].join(", "),okC?"ok":"falha");
+ // lote
+ if(q.lotes.length){let st="falha",enc="não consta no nome";for(const L of q.lotes){const d=digits(L),sf=(norm(L).match(/\d\s*[-\/]?\s*([a-z])$/)||[])[1]||"";
+   const re=new RegExp("(lote?n?s?|lts?\\.?)[^0-9a-z]{0,6}(n[o°º.]*)?[^0-9a-z]{0,4}0*"+d+"(?![0-9])(?:\\s*[-\/]\\s*|(?=[a-z]))?([a-z](?![a-z]))?","g");
+   for(const m of n.matchAll(re)){const s2=m[3]||"";enc=d+(s2?"-"+s2.toUpperCase():"");if(s2===sf){st="ok";break}st="parcial"}if(st==="ok")break}
+  const temLote=/(lote?n?s?|lts?\.?)[^0-9a-z]{0,6}(n[o°º.]*)?[^0-9a-z]{0,4}\d/.test(n);if(st==="falha"&&!temLote){st="sem";enc="nome sem nº de lote"}
+  add("Lote",q.lotes.join(" e "),enc,st,st==="parcial"?"Mesmo número, letra diferente: pode ser outra parte do lote original.":st==="falha"?"O nome cita outro lote.":"")}
+ if(q.lotm){const w=norm(q.lotm).split(/\s+/).filter(x=>x.length>2);const ok=w.every(x=>n.includes(x));const cita=/\blot(eamento|\.|º|°)?\b|\blot[º°]/.test(n);add("Loteamento",q.lotm,ok?"consta":cita?"outro loteamento":"nome sem loteamento",ok?"ok":cita?"falha":"sem")}
+ if(q.gleba){const gm=n.match(/(?:gl(?:eba|\.|b)?|\bg\.)\s*[^0-9]{0,4}0*(\d{1,2})(?![0-9])/);add("Gleba",q.gleba,gm?gm[1]:"não consta",gm?(gm[1]===digits(q.gleba)?"ok":"falha"):"sem")}
+ if(q.etapa){const em=[...n.matchAll(/0*(\d{1,2})\s*[aoº°ª]?\s*(?:e\s*0*\d{1,2}\s*[aoº°ª]?\s*)?(?:etapa|et\.?\b)/g)].map(x=>x[1]);const ok=em.includes(digits(q.etapa))||new RegExp("0*"+digits(q.etapa)+"\\s*[aoº°ª]?\\s*e\\s").test(n);
+  add("Etapa",q.etapa+"ª",em.length?em.join(", ")+"ª":"não consta",em.length?(ok?"ok":"falha"):"sem")}
+ if(c.mun)add("Município",q.mun,c.mun,c.mun===q.mun?"ok":"parcial",c.mun===q.mun?"":"O ponto fica em outro município; confira a divisa.");
+ const ca=c.a||(c.g?areaHa(c.g):null);
+ if(q.area&&ca){const d=Math.abs(ca-q.area)/q.area;add("Área",q.area.toLocaleString("pt-BR")+" ha",ca.toLocaleString("pt-BR",{maximumFractionDigits:2})+" ha",d<=0.1?"ok":d<=0.25?"parcial":"falha",d>0.1?"Diferença de "+Math.round(d*100)+"%.":"")}
+ // forma
+ if(CERT&&c.g){if(CERT.coords){const v=gridIoU(CERT.coords,c.g,null);add("Posição e forma (certidão com coordenadas)","polígono da certidão",Math.round(v*100)+"% de coincidência",v>=0.7?"ok":v>=0.3?"parcial":"falha")}
+  else if(CERT.legs){const ring=CERT.legs.pts.map(p=>[p[0]/KX,p[1]/KY]);ring.push(ring[0]);const v=formaIgual(ring,c.g);add("Forma (rumos e distâncias da certidão)","desenho da certidão",Math.round(v*100)+"% de semelhança",v>=0.9?"ok":v>=0.75?"parcial":"falha",v<0.9?"O formato do imóvel encontrado difere do da certidão.":"")}}
+ // confrontantes
+ if(CERT&&CERT.legs&&c.g){const confs=[...new Set(CERT.legs.legs.map(l=>l.conf).filter(Boolean))];const cm2=toM(c.g);let near=0,tot=0;const det=[];
+  for(const cf of confs){const{ex}=candConf(cf,c.mun||q.mun,q.lotm);if(!ex.length)continue;tot++;let mn=1e18;for(const r of ex){if(!r._m)r._m=toM(r.g);for(const p of cm2)mn=Math.min(mn,dSeg(p[0],p[1],r._m))}if(mn<300){near++;det.push(cf+": vizinho")}else det.push(cf+": a "+(mn/1000).toFixed(1).replace(".",",")+" km")}
+  if(tot)add("Confrontantes da certidão",confs.join("; "),det.join("; "),near===tot?"ok":near?"parcial":"falha")}
+ const peso={Matrícula:3,"Cartório (CNS)":2,Lote:2,Área:2,"Forma (rumos e distâncias da certidão)":3,"Posição e forma (certidão com coordenadas)":3,"Confrontantes da certidão":2,Loteamento:2,Gleba:2,Etapa:2,Município:1};
+ const st=it=>(ck.find(x=>x.item===it)||{}).st;
+ const ident=st("Lote")==="ok"&&st("Loteamento")==="ok"&&["ok",undefined,"sem"].includes(st("Gleba"))&&["ok",undefined,"sem"].includes(st("Etapa"))&&st("Área")!=="falha";
+ const mt=ck.find(x=>x.item==="Matrícula");if(mt&&mt.st==="falha"&&ident&&!/outro cartório/.test(mt.obs)){mt.st="parcial";mt.obs="Número diferente, mas lote, loteamento, gleba e etapa conferem: provável matrícula nova (georreferenciamento/desmembramento). Confira a matrícula de origem."}
+ const fal=ck.filter(x=>x.st==="falha"),oks=ck.filter(x=>x.st==="ok");const fortes=fal.filter(x=>(peso[x.item]||1)>=2);
+ const chaveOk=oks.some(x=>["Matrícula","Posição e forma (certidão com coordenadas)","Forma (rumos e distâncias da certidão)"].includes(x.item));
+ let ver="indefinido";if(fortes.length)ver="divergente";else if(fal.length)ver="provavel";else if(chaveOk&&oks.length>=3)ver="confirmado";else if(oks.length>=2)ver="provavel";
+ return{ck,ver}}
+const VER={confirmado:["Confirmado","#2f7d57","Os dados do imóvel encontrado batem com o pedido."],provavel:["Provável","#c98a12","Boa parte confere, mas há itens sem informação ou com diferença menor. Confira antes de usar."],
+ estimado:["Estimado","#c98a12","Desenho feito pela certidão; a posição é aproximada."],divergente:["Divergente","#b42318","Itens importantes não batem: provavelmente NÃO é o imóvel pedido."],indefinido:["Sem dados para conferir","#5f6d66","Informe matrícula, área ou envie a certidão para conferir."]};
+function renderConf(){const box=$("conf");if(!SEL){box.innerHTML="";return}const r=SEL.conf||(SEL.conf=conferir(SEL));const v=VER[r.ver];
+ const ic={ok:"✓",parcial:"≈",falha:"✗",sem:"–",info:"i"},co={ok:"#2f7d57",parcial:"#c98a12",falha:"#b42318",sem:"#8a948f",info:"#1f6fd1"};
+ box.innerHTML="";const h=document.createElement("div");h.className="msg";h.style.cssText="background:"+v[1]+"1a;color:"+v[1]+";border-left:4px solid "+v[1]+";font-weight:600";h.textContent=v[0]+" — "+v[2];box.appendChild(h);
+ if(r.ck.length){const t=document.createElement("table");t.innerHTML="<thead><tr><th></th><th>Item</th><th>Pedido</th><th>Encontrado</th></tr></thead>";const tb=document.createElement("tbody");
+  for(const x of r.ck){const tr=document.createElement("tr");const a=document.createElement("td");a.textContent=ic[x.st];a.style.cssText="color:"+co[x.st]+";font-weight:700";tr.appendChild(a);
+   for(const val of[x.item,x.ped,x.enc+(x.obs?"\n"+x.obs:"")]){const td=document.createElement("td");td.textContent=val;td.style.whiteSpace="pre-line";tr.appendChild(td)}tb.appendChild(tr)}t.appendChild(tb);box.appendChild(t)}}
+
 /* ---------- Busca ---------- */
 function score(r,q){let s=0,lm=false,mm=false;const why=[];const n=norm(r.n);
  if(q.uuid&&r.id&&norm(r.id)===q.uuid){s+=100;why.push("código SIGEF")}
@@ -456,9 +528,10 @@ async function buscar(){const q={mun:$("mun").value,lotes:$("lote").value.split(
   try{const e=await encaixar(CERT.legs,{mun:q.mun,lotm:q.lotm},p=>{const el=$("encp");if(el)el.textContent=p+"%"});
    if(e){const c=centroid(e.ring);CANDS.push({n:"Imóvel desenhado pela certidão (rumos e confrontantes)",m:q.mat,mun:munPonto(c[0],c[1])||q.mun,src:"Desenho pela certidão",st:"confiança "+e.conf,g:e.ring,c,a:areaHa(e.ring),s:e.conf==="boa"?95:e.conf==="média"?80:60,why:[e.modo==="confrontantes"?"encaixe nos confrontantes":"posição aproximada pelo loteamento"],enc:e})}}catch(err){console.error(err)}}
  CANDS.sort((a,b)=>b.s-a.s);CANDS=CANDS.slice(0,15);
+ for(const c of CANDS){c.conf=conferir(c);c.s+=({confirmado:25,provavel:5,divergente:-30}[c.conf.ver]||0)}CANDS.sort((a,b)=>b.s-a.s);
  const box=$("cands");$("candCard").hidden=false;
  if(!CANDS.length){box.innerHTML=`<div class="cand"><div><b>Nada encontrado.</b><br><small>${DB.length<=SEED.length?"A base do INCRA ainda não foi carregada (veja Configurações). ":""}O imóvel pode não ser georreferenciado. Envie a certidão com coordenadas ou clique no mapa para marcar o ponto manualmente.</small></div></div>`;return}
- box.innerHTML=CANDS.map((r,i)=>`<div class="cand" data-i="${i}"><span class="sc ${r.s>=60?"hi":""}">${Math.min(100,r.s)}</span><div><b>${esc(r.n||"(sem nome)")}</b><br><small>${[r.mun,r.m?"Mat. "+r.m:"",r.src,r.st,r.a?Math.round(r.a).toLocaleString("pt-BR")+" ha":""].filter(Boolean).join(" · ")}<br>coincide: ${r.why.join(", ")||"—"}</small></div></div>`).join("");
+ box.innerHTML=CANDS.map((r,i)=>`<div class="cand" data-i="${i}"><span class="sc ${r.s>=60?"hi":""}">${Math.min(100,r.s)}</span><div><b>${esc(r.n||"(sem nome)")}</b><br><small>${[r.mun,r.m?"Mat. "+r.m:"",r.src,r.st,r.a?Math.round(r.a).toLocaleString("pt-BR")+" ha":""].filter(Boolean).join(" · ")}<br>coincide: ${r.why.join(", ")||"—"}</small><br><span class="pill" style="background:${VER[r.conf.ver][1]}22;color:${VER[r.conf.ver][1]};font-weight:600">${VER[r.conf.ver][0]}</span></div></div>`).join("");
  box.querySelectorAll(".cand").forEach(el=>el.onclick=()=>selecionar(+el.dataset.i));selecionar(0)}
 function esc(s){return(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
@@ -485,7 +558,7 @@ async function atualizarRota(){if(!SEL)return;const alvo=SEL;const o=origem();SE
 function selecionar(i){SEL=CANDS[i];KMOVR=null;document.querySelectorAll(".cand").forEach(e=>e.classList.toggle("sel",+e.dataset.i===i));render();desenhar();atualizarRota()}
 function marcarManual(latlng){SEL={n:"Ponto marcado manualmente no mapa",c:[latlng.lat,latlng.lng],src:"manual",s:0,why:[]};KMOVR=null;render();desenhar();atualizarRota()}
 function calc(){const o=origem(),c=SEL.c;const reta=hav(o,c);const f=parseFloat($("fator").value)||1.4;const R=SEL.rota;const ida=R?R.km:reta*f;return{o,c,reta,ida,R,iv:KMOVR!=null?KMOVR:Math.round(ida*2)}}
-function render(){if(!SEL)return;$("resEmpty").hidden=true;$("resBox").hidden=false;
+function render(){if(!SEL)return;$("resEmpty").hidden=true;$("resBox").hidden=false;$("confCard").hidden=false;renderConf();
  let mun=$("mun").value;if(SEL.mun&&SEL.mun!==mun)mun=SEL.mun;const M=MUN.find(m=>m.n===mun)||MUN[0];
  const k=calc();const coord=`${k.c[0].toFixed(5)}, ${k.c[1].toFixed(5)}`;
  const rows=[["Cidade",M.n],["CEP",M.cep],["Bairro","Zona Rural"],["Logradouro",(logradouro()||"(preencha lote/loteamento/gleba/etapa/matrícula)")+", "+gpsTxt(k.c)],["Quilometragem (ida e volta)",k.iv+" km"],["Coordenadas (centro)",coord]];
@@ -512,11 +585,14 @@ function initMap(){map=L.map("map",{zoomControl:true}).setView([-9.85,-47.3],8);
 let confirmManual=false;
 function desenhar(){lyr.clearLayers();if(!SEL)return;const o=calc().o;oMk=L.circleMarker(o,{radius:7,color:"#fff",weight:2,fillColor:"#1f6fd1",fillOpacity:1}).bindTooltip("Origem").addTo(lyr);
  if(SEL.enc)for(const r of SEL.enc.usados)L.polygon(r.g.map(x=>[x[1],x[0]]),{color:"#ff8c00",weight:2,fillOpacity:.15}).bindTooltip(r.n,{sticky:true}).addTo(lyr);
- let b;if(SEL.g){const p=L.polygon(SEL.g.map(x=>[x[1],x[0]]),{color:"#ffd400",weight:3,fillOpacity:.25}).addTo(lyr);b=p.getBounds()}
+ let b;if(SEL.g){const p=L.polygon(SEL.g.map(x=>[x[1],x[0]]),{color:"#ffd400",weight:3,fillOpacity:.25}).bindTooltip("Encontrado",{sticky:true}).addTo(lyr);b=p.getBounds()}
+ const req=CANDS.find(c=>["Certidão","Desenho pela certidão"].includes(c.src));
+ if(req&&req!==SEL&&req.g){const pr=L.polygon(req.g.map(x=>[x[1],x[0]]),{color:"#ff1a1a",weight:3,fillOpacity:.2}).bindTooltip("Pedido (certidão)"+(req.src==="Desenho pela certidão"?" – posição estimada":""),{sticky:true}).addTo(lyr);b=(b||pr.getBounds()).extend(pr.getBounds())}
  const mk=L.circleMarker(SEL.c,{radius:6,color:"#000",weight:1,fillColor:"#ffd400",fillOpacity:1}).bindTooltip(logradouro()||"Imóvel",{permanent:true,direction:"top"}).addTo(lyr);
  if(SEL.rota){L.polyline(SEL.rota.geom,{color:"#1f6fd1",weight:4,opacity:.85}).bindTooltip("Rota por estrada").addTo(lyr);
   if(SEL.rota.gap>0.05){L.polyline([SEL.rota.snap,SEL.c],{color:"#d9480f",weight:2,dashArray:"6 6"}).bindTooltip("Sem estrada (linha reta)").addTo(lyr);L.circleMarker(SEL.rota.snap,{radius:5,color:"#fff",weight:1,fillColor:"#d9480f",fillOpacity:1}).bindTooltip("Ponto de estrada mais próximo").addTo(lyr)}}
  else L.polyline([o,SEL.c],{color:"#1f6fd1",weight:2,dashArray:"6 6"}).addTo(lyr);
+ if(req&&req!==SEL&&req.g&&b){map.fitBounds(b.pad(.35));return}
  b=(b||L.latLngBounds([SEL.c,SEL.c])).extend(o);if(SEL.rota)SEL.rota.geom.forEach(p=>b.extend(p));map.fitBounds(b.pad(.15))}
 
 /* ---------- Histórico ---------- */
@@ -549,7 +625,7 @@ async function renderBanco(){const tb=$("banco").querySelector("tbody");const L=
  let podeApagar=false;try{podeApagar=BUSER?((await BUSER.can("data.write"))!==false):true}catch(e){}
  tb.innerHTML="";if(!L.length){tb.innerHTML='<tr><td colspan="6" class="hint">Nenhum imóvel salvo ainda. Localize um imóvel e clique em “Salvar no banco da comarca”.</td></tr>';return}
  for(const r of L){const tr=document.createElement("tr");tr.style.cursor="pointer";
-  const cells=[r.mun,r.logradouro+(r.obs?"\nObs.: "+r.obs:""),(r.km!=null?r.km+" km":""),(r.fonte||"")+(r.conf?" ("+r.conf+")":""),(NOMES[r.por]||"—")+"\n"+(r.atualizado||r.criado||"").slice(0,10).split("-").reverse().join("/")];
+  const cells=[r.mun,r.logradouro+(r.obs?"\nObs.: "+r.obs:""),(r.km!=null?r.km+" km":""),(r.fonte||"")+(r.conf?" ("+r.conf+")":"")+(r.conferencia?"\nConferência: "+(VER[r.conferencia]||[r.conferencia])[0]:""),(NOMES[r.por]||"—")+"\n"+(r.atualizado||r.criado||"").slice(0,10).split("-").reverse().join("/")];
   for(const c of cells){const td=document.createElement("td");td.textContent=c;td.style.whiteSpace="pre-line";tr.appendChild(td)}
   const td=document.createElement("td");if(podeApagar){const b=document.createElement("button");b.className="lnk";b.textContent=delPend===r._id?"confirmar?":"×";b.title="Remover do banco";
    b.onclick=async ev=>{ev.stopPropagation();if(delPend!==r._id){delPend=r._id;renderBanco();return}delPend=null;try{await BDB.doc("imoveis/"+r._id).delete();toast("Removido")}catch(e){toast("Não foi possível remover")}};td.appendChild(b)}
@@ -558,14 +634,17 @@ function abrirBanco(r){$("mun").value=r.mun||$("mun").value;$("lote").value=r.lo
  const rec=bancoRec(r);CANDS=[Object.assign({},rec,{s:100,why:["banco da comarca"]})];SEL=CANDS[0];KMOVR=r.km!=null?r.km:null;
  $("candCard").hidden=false;$("cands").innerHTML="";const d=document.createElement("div");d.className="cand sel";d.textContent="Aberto do banco da comarca: "+(r.logradouro||"");$("cands").appendChild(d);
  render();desenhar();atualizarRota();window.scrollTo({top:0,behavior:"smooth"})}
-async function salvarBanco(){if(!BDB||!SEL)return;const v=[...$("res").querySelectorAll(".v")].map(x=>x.textContent.trim());
+let avisoDiv=false;
+async function salvarBanco(){if(!BDB||!SEL)return;const cv=(SEL.conf||conferir(SEL)).ver;
+ if(cv==="divergente"&&!avisoDiv){avisoDiv=true;$("btnBanco").textContent="Divergente — clique de novo para salvar mesmo assim";toast("A conferência indica que este NÃO é o imóvel pedido");setTimeout(()=>{avisoDiv=false;$("btnBanco").textContent="Salvar no banco da comarca"},8000);return}
+ avisoDiv=false;$("btnBanco").textContent="Salvar no banco da comarca";const v=[...$("res").querySelectorAll(".v")].map(x=>x.textContent.trim());
  const g=SEL.g?simplify(SEL.g.slice(),0.00005).slice(0,600):null;
  const doc={mun:v[0],cep:v[1],bairro:v[2],logradouro:v[3],km:parseInt(v[4].replace(/\D/g,""))||null,lat:+SEL.c[0].toFixed(6),lon:+SEL.c[1].toFixed(6),
   lote:$("lote").value.trim(),lotm:$("lotm").value.trim(),gleba:$("gleba").value.trim(),etapa:$("etapa").value.trim(),mat:$("mat").value.trim(),
   gjson:g?JSON.stringify(g):"",fonte:SEL.banco?SEL.banco.fonte:(SEL.src||""),conf:SEL.enc?SEL.enc.conf:(SEL.banco?SEL.banco.conf||"":""),parcela:SEL.banco?SEL.banco.parcela||"":(String(SEL.id||"").startsWith("banco:")?"":(SEL.id||"")),
   area:SEL.a?Math.round(SEL.a*100)/100:null,confrontantes:CERT&&CERT.legs?[...new Set(CERT.legs.legs.map(l=>l.conf).filter(Boolean))]:(SEL.banco?SEL.banco.confrontantes||[]:[]),
   legs:CERT&&CERT.legs?CERT.legs.legs.map(l=>({az:+l.az.toFixed(5),d:l.d,conf:l.conf||""})):(SEL.banco?SEL.banco.legs||[]:[]),
-  obs:$("obs").value.trim().slice(0,300),por:MEU||"",atualizado:new Date().toISOString()};
+  obs:$("obs").value.trim().slice(0,300),conferencia:cv,area_pedida:pedido().area,por:MEU||"",atualizado:new Date().toISOString()};
  const md=digits(doc.mat);const ex=SEL.banco||BANCO.find(r=>r.mun===doc.mun&&md&&digits(r.mat)===md&&norm(r.lote)===norm(doc.lote));
  const btn=$("btnBanco");btn.disabled=true;
  try{if(ex){doc.criado=ex.criado||doc.atualizado;await BDB.doc("imoveis/"+ex._id).set(doc);toast("Registro atualizado no banco")}
@@ -585,13 +664,13 @@ function init(){
  const saveCfg=()=>{store("cfgZR",{orig:$("orig").value,fator:$("fator").value,oLat:$("oLat").value,oLng:$("oLng").value});$("origCustom").hidden=$("orig").value!=="custom";if(SEL){KMOVR=null;render();desenhar();atualizarRota()}};
  ["orig","fator","oLat","oLng"].forEach(id=>$(id).addEventListener("change",saveCfg));
  $("coord").addEventListener("input",showCoordHint);$("coord").addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
- ["lote","lotm","gleba","etapa","mat","mun"].forEach(id=>$(id).addEventListener("input",()=>{if(SEL)render()}));
+ ["lote","lotm","gleba","etapa","mat","mun","area","cns"].forEach(id=>$(id).addEventListener("input",()=>{if(SEL){SEL.conf=null;render()}}));
  const dz=(zone,inp,fn)=>{zone.onclick=()=>inp.click();inp.onchange=()=>inp.files.length&&fn([...inp.files]);
   zone.ondragover=e=>{e.preventDefault();zone.classList.add("over")};zone.ondragleave=()=>zone.classList.remove("over");
   zone.ondrop=e=>{e.preventDefault();zone.classList.remove("over");if(e.dataTransfer.files.length)fn([...e.dataTransfer.files])}};
  dz($("drop"),$("pdf"),f=>readPdf(f[0]));dz($("dropDb"),$("dbfile"),importFiles);
  $("btnBuscar").onclick=buscar;
- $("btnLimpar").onclick=()=>{["lote","lotm","gleba","etapa","mat","coord","obs"].forEach(i=>$(i).value="");CERT=null;SEL=null;$("pdfmsg").innerHTML="";$("candCard").hidden=true;$("resBox").hidden=true;$("resEmpty").hidden=false;lyr.clearLayers();$("pdf").value="";showCoordHint()};
+ $("btnLimpar").onclick=()=>{["lote","lotm","gleba","etapa","mat","coord","obs","area","cns"].forEach(i=>$(i).value="");CERT=null;SEL=null;$("pdfmsg").innerHTML="";$("candCard").hidden=true;$("resBox").hidden=true;$("resEmpty").hidden=false;lyr.clearLayers();$("pdf").value="";$("confCard").hidden=true;showCoordHint()};
  $("btnCopyAll").onclick=()=>copy(textoTudo());$("btnSave").onclick=salvar;$("btnBanco").onclick=salvarBanco;
  $("bancoFiltro").addEventListener("input",()=>renderBanco());$("btnCopyBanco").onclick=()=>{copy(tsvBanco(true));toast("Linhas copiadas: cole na planilha abaixo da última linha")};
  $("btnCopyHist").onclick=()=>{const h=hist();copy(["Cidade\tCEP\tBairro\tLogradouro\tKm (ida e volta)\tCoordenadas"].concat(h.map(r=>[r.cidade,r.cep,r.bairro,r.log,r.km,r.coord].join("\t"))).join("\n"))};

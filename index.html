@@ -464,6 +464,7 @@ function esc(s){return(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":
 
 /* ---------- Resultado ---------- */
 function origem(){const v=$("orig").value;if(v==="custom"){const la=parseFloat($("oLat").value.replace(",",".")),lo=parseFloat($("oLng").value.replace(",","."));if(isFinite(la)&&isFinite(lo))return[la,lo]}return ORIGENS[+v||0].c}
+function gpsTxt(c){const f=v=>v.toFixed(5).replace(".",",");return"GPS: "+f(c[0])+", "+f(c[1])}
 function logradouro(){const lotes=$("lote").value.split(/\s*(?:e|,|;|\/)\s*/).filter(Boolean).map(pad2);const p=[];
  if(lotes.length)p.push((lotes.length>1?"Lotes ":"Lote ")+lotes.join(" e "));
  if($("lotm").value.trim())p.push("Loteamento "+$("lotm").value.trim());
@@ -477,7 +478,7 @@ function calc(){const o=origem(),c=SEL.c;const reta=hav(o,c);const f=parseFloat(
 function render(){if(!SEL)return;$("resEmpty").hidden=true;$("resBox").hidden=false;
  let mun=$("mun").value;if(SEL.mun&&SEL.mun!==mun)mun=SEL.mun;const M=MUN.find(m=>m.n===mun)||MUN[0];
  const k=calc();const coord=`${k.c[0].toFixed(5)}, ${k.c[1].toFixed(5)}`;
- const rows=[["Cidade",M.n],["CEP",M.cep],["Bairro","Zona Rural"],["Logradouro",logradouro()||"(preencha lote/loteamento/gleba/etapa/matrícula)"],["Quilometragem (ida e volta)",k.iv+" km"],["Coordenadas (centro)",coord]];
+ const rows=[["Cidade",M.n],["CEP",M.cep],["Bairro","Zona Rural"],["Logradouro",(logradouro()||"(preencha lote/loteamento/gleba/etapa/matrícula)")+", "+gpsTxt(k.c)],["Quilometragem (ida e volta)",k.iv+" km"],["Coordenadas (centro)",coord]];
  $("res").innerHTML=rows.map(([a,b],i)=>`<div class="k">${a}</div><div class="v" ${i===4?'id="kmCell"':""}>${esc(b)}</div><div class="c">${i===4?'<button class="lnk" id="kmEdit">editar</button>':""}<button class="lnk" data-c="${esc(b)}">copiar</button></div>`).join("");
  $("res").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
  $("kmEdit").onclick=()=>{const cell=$("kmCell");cell.innerHTML=`<input id="kmIn" type="number" value="${k.iv}" style="width:110px"> km <button class="lnk" id="kmOk">ok</button>`;$("kmOk").onclick=()=>{const v=parseFloat($("kmIn").value);if(isFinite(v))KMOVR=Math.round(v);render()}};
